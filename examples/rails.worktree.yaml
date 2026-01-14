@@ -1,0 +1,55 @@
+# Example configuration for Ruby on Rails applications
+version: "1"
+project_name: myapp
+
+services:
+  - name: app
+    base_port: 3000
+    env_var: PORT
+  - name: ssl
+    base_port: 8443
+    env_var: SSL_PORT
+  - name: postgres
+    base_port: 5432
+    env_var: POSTGRES_PORT
+  - name: redis
+    base_port: 6379
+    env_var: REDIS_PORT
+  - name: webpack
+    base_port: 3035
+    env_var: WEBPACK_DEV_PORT
+
+env_files:
+  read_from:
+    - .env
+    - .env.local
+  write_to: .env.local
+  worktree_id_var: WORKTREE_ID
+
+validation:
+  file: config/database.yml
+  contains: POSTGRES_PORT
+
+copy_files:
+  - config/master.key
+  - config/credentials/production.key
+  - certs/
+
+setup_commands:
+  - bundle install
+  - yarn install
+  - bin/rails db:create db:migrate db:seed
+
+docker:
+  compose_project_name_var: COMPOSE_PROJECT_NAME
+  container_prefix: "{project_name}-{id}-"
+  network_pattern: "{project_name}-worktree-{id}-network"
+  volume_pattern: ".*-{id}[-_]"
+
+hooks:
+  post_create: scripts/worktree-post-create.sh
+  pre_delete: scripts/worktree-pre-delete.sh
+
+defaults:
+  directory_pattern: "../{project_name}-{id}"
+  max_worktrees: 100

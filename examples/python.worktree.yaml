@@ -1,0 +1,48 @@
+# Example configuration for Python/Django applications
+version: "1"
+project_name: myproject
+
+services:
+  - name: app
+    base_port: 8000
+    env_var: PORT
+  - name: postgres
+    base_port: 5432
+    env_var: DATABASE_PORT
+  - name: redis
+    base_port: 6379
+    env_var: REDIS_PORT
+  - name: celery
+    base_port: 5555
+    env_var: CELERY_FLOWER_PORT
+  - name: mailhog
+    base_port: 8025
+    env_var: MAILHOG_PORT
+
+env_files:
+  read_from:
+    - .env
+    - .env.local
+  write_to: .env.local
+  worktree_id_var: WORKTREE_ID
+
+validation:
+  file: docker-compose.yml
+  contains: WORKTREE_ID
+
+copy_files:
+  - .env.secrets
+  - certs/
+
+setup_commands:
+  - pip install -r requirements.txt
+  - python manage.py migrate
+  - python manage.py collectstatic --noinput
+
+docker:
+  compose_project_name_var: COMPOSE_PROJECT_NAME
+  container_prefix: "{project_name}-{id}-"
+
+defaults:
+  directory_pattern: "../{project_name}-{id}"
+  max_worktrees: 100

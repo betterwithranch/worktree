@@ -1,0 +1,47 @@
+# Example configuration for Node.js/Express applications
+version: "1"
+project_name: myapi
+
+services:
+  - name: server
+    base_port: 3000
+    env_var: PORT
+  - name: frontend
+    base_port: 5173
+    env_var: FRONTEND_PORT
+  - name: postgres
+    base_port: 5432
+    env_var: DATABASE_PORT
+  - name: redis
+    base_port: 6379
+    env_var: REDIS_PORT
+  - name: localstack
+    base_port: 4566
+    env_var: LOCALSTACK_PORT
+
+env_files:
+  read_from:
+    - .env
+    - .env.local
+  write_to: .env.local
+  worktree_id_var: WORKTREE_ID
+
+validation:
+  file: docker-compose.yml
+  contains: WORKTREE_ID
+
+copy_files:
+  - .env.secrets
+  - certs/
+
+setup_commands:
+  - npm install
+  - npm run db:migrate
+
+docker:
+  compose_project_name_var: COMPOSE_PROJECT_NAME
+  container_prefix: "{project_name}-{id}-"
+
+defaults:
+  directory_pattern: "../{project_name}-{id}"
+  max_worktrees: 100

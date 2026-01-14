@@ -1,0 +1,47 @@
+# Example configuration for Go applications
+version: "1"
+project_name: myservice
+
+services:
+  - name: api
+    base_port: 8080
+    env_var: PORT
+  - name: grpc
+    base_port: 9090
+    env_var: GRPC_PORT
+  - name: metrics
+    base_port: 9100
+    env_var: METRICS_PORT
+  - name: postgres
+    base_port: 5432
+    env_var: DATABASE_PORT
+  - name: redis
+    base_port: 6379
+    env_var: REDIS_PORT
+  - name: nats
+    base_port: 4222
+    env_var: NATS_PORT
+
+env_files:
+  read_from:
+    - .env
+    - .env.local
+  write_to: .env.local
+  worktree_id_var: WORKTREE_ID
+
+copy_files:
+  - configs/secrets.yaml
+  - certs/
+
+setup_commands:
+  - go mod download
+  - go generate ./...
+  - make migrate
+
+docker:
+  compose_project_name_var: COMPOSE_PROJECT_NAME
+  container_prefix: "{project_name}-{id}-"
+
+defaults:
+  directory_pattern: "../{project_name}-{id}"
+  max_worktrees: 100
