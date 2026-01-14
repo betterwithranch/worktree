@@ -1,0 +1,9 @@
+# Minimal valid configuration
+version: "1"
+project_name: minimal-app
+services:
+  - name: web
+    base_port: 3000
+    env_var: PORT
+env_files:
+  write_to: .env.local

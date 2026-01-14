@@ -1,0 +1,11 @@
+# Invalid configuration - port overflow
+version: "1"
+project_name: overflow-app
+services:
+  - name: web
+    base_port: 65500
+    env_var: PORT
+env_files:
+  write_to: .env.local
+defaults:
+  max_worktrees: 100

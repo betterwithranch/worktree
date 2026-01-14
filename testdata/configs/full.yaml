@@ -1,0 +1,59 @@
+# Full configuration with all options
+version: "1"
+project_name: full-app
+
+services:
+  - name: web
+    base_port: 3000
+    env_var: PORT
+    required: true
+  - name: postgres
+    base_port: 5432
+    env_var: POSTGRES_PORT
+    required: true
+  - name: redis
+    base_port: 6379
+    env_var: REDIS_PORT
+    depends_on:
+      - postgres
+  - name: webpack
+    base_port: 3035
+    env_var: WEBPACK_DEV_PORT
+    port_count: 2
+
+env_files:
+  read_from:
+    - .env
+    - .env.local
+  write_to: .env.local
+  worktree_id_var: WORKTREE_ID
+
+validation:
+  file: docker-compose.yml
+  contains: WORKTREE_ID
+
+copy_files:
+  - config/master.key
+  - certs/
+
+setup_commands:
+  - bundle install
+  - bin/rails db:setup
+  - yarn install
+
+docker:
+  compose_project_name_var: COMPOSE_PROJECT_NAME
+  container_prefix: "{project_name}-{id}-"
+  network_pattern: "{project_name}-worktree-{id}-network"
+  volume_pattern: ".*-{id}[-_]"
+
+hooks:
+  post_create: |
+    echo "Worktree created!"
+    docker compose up -d
+  pre_delete: |
+    docker compose down -v
+
+defaults:
+  directory_pattern: "../{project_name}-{id}"
+  max_worktrees: 50

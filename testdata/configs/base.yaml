@@ -1,0 +1,24 @@
+# Base configuration for inheritance testing
+version: "1"
+project_name: base-project
+
+services:
+  - name: postgres
+    base_port: 5432
+    env_var: POSTGRES_PORT
+  - name: redis
+    base_port: 6379
+    env_var: REDIS_PORT
+
+env_files:
+  read_from:
+    - .env
+  write_to: .env.local
+
+docker:
+  compose_project_name_var: COMPOSE_PROJECT_NAME
+  container_prefix: "{project_name}-{id}-"
+
+defaults:
+  directory_pattern: "../{project_name}-{id}"
+  max_worktrees: 100

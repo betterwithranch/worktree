@@ -1,0 +1,8 @@
+# Invalid configuration - missing project_name
+version: "1"
+services:
+  - name: web
+    base_port: 3000
+    env_var: PORT
+env_files:
+  write_to: .env.local

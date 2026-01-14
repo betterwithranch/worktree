@@ -1,0 +1,15 @@
+# Configuration that extends base.yaml
+extends: base.yaml
+project_name: child-project
+
+services:
+  - name: web
+    base_port: 3000
+    env_var: PORT
+  - name: postgres
+    base_port: 5432
+    env_var: POSTGRES_PORT
+
+setup_commands:
+  - npm install
+  - npm run build
