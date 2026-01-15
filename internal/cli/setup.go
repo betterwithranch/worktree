@@ -15,6 +15,7 @@ import (
 	"github.com/craigisrael/worktree-cli/internal/files"
 	"github.com/craigisrael/worktree-cli/internal/git"
 	"github.com/craigisrael/worktree-cli/internal/ports"
+	"github.com/craigisrael/worktree-cli/internal/shell"
 	"github.com/craigisrael/worktree-cli/internal/ui"
 	"github.com/spf13/cobra"
 )
@@ -404,13 +405,8 @@ func generateEnvFile(cfg *config.Config, worktreePath string, worktreeID int, po
 }
 
 func runSetupCommand(ctx context.Context, workDir, cmdStr string) error {
-	cmd := exec.CommandContext(ctx, "sh", "-c", cmdStr)
-	cmd.Dir = workDir
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	cmd.Stdin = os.Stdin
-
-	return cmd.Run()
+	executor := shell.DefaultExecutor()
+	return executor.Run(ctx, workDir, cmdStr)
 }
 
 func runHook(ctx context.Context, workDir, hookPath string) error {
