@@ -197,7 +197,8 @@ func (f *File) SaveTo(path string) error {
 		return fmt.Errorf("failed to create directory: %w", err)
 	}
 
-	file, err := os.Create(path)
+	// Create file with restricted permissions (0600) since env files may contain secrets
+	file, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0600)
 	if err != nil {
 		return fmt.Errorf("failed to create env file: %w", err)
 	}

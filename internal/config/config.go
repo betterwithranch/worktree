@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -125,6 +126,11 @@ func Load(configPath string) (*Config, error) {
 
 	// Handle config inheritance via extends
 	if peek.Extends != "" {
+		// Validate extends path to prevent path traversal attacks
+		if err := validateExtendsPath(peek.Extends); err != nil {
+			return nil, fmt.Errorf("invalid extends path: %w", err)
+		}
+
 		// Load base config with defaults
 		baseConfigPath := filepath.Join(filepath.Dir(path), peek.Extends)
 		baseConfig, err := loadFromPath(baseConfigPath)
@@ -352,4 +358,22 @@ func (s *Service) GetPortCount() int {
 		return s.PortCount
 	}
 	return 1
+}
+
+// validateExtendsPath checks that an extends path is safe to load.
+// Extends paths must be relative and cannot traverse too far outside the config directory.
+func validateExtendsPath(extendsPath string) error {
+	if extendsPath == "" {
+		return nil
+	}
+	cleaned := filepath.Clean(extendsPath)
+	if filepath.IsAbs(cleaned) {
+		return fmt.Errorf("extends path must be relative: %s", extendsPath)
+	}
+	// Count parent directory traversals to prevent reading arbitrary files
+	// Allow some traversal (e.g., "../base.yaml") but limit it
+	if strings.Count(cleaned, "..") > 2 {
+		return fmt.Errorf("extends path traverses too many parent directories: %s", extendsPath)
+	}
+	return nil
 }
