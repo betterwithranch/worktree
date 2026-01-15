@@ -413,3 +413,34 @@ func TestIsValidKey(t *testing.T) {
 		}
 	}
 }
+
+func TestSaveFilePermissions(t *testing.T) {
+	// Create a temporary directory
+	tmpDir, err := os.MkdirTemp("", "env-test")
+	if err != nil {
+		t.Fatalf("failed to create temp dir: %v", err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	// Create and save an env file
+	envPath := filepath.Join(tmpDir, ".env.local")
+	f := NewFile(envPath)
+	f.Set("SECRET", "supersecret")
+
+	if err := f.Save(); err != nil {
+		t.Fatalf("failed to save env file: %v", err)
+	}
+
+	// Check file permissions
+	info, err := os.Stat(envPath)
+	if err != nil {
+		t.Fatalf("failed to stat env file: %v", err)
+	}
+
+	// File should have 0600 permissions (owner read/write only)
+	expectedMode := os.FileMode(0600)
+	actualMode := info.Mode().Perm()
+	if actualMode != expectedMode {
+		t.Errorf("expected file permissions %o, got %o", expectedMode, actualMode)
+	}
+}

@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -600,6 +601,94 @@ services:
 	// Defaults should be inherited from base
 	if cfg.Defaults.MaxWorktrees != 50 {
 		t.Errorf("expected max_worktrees 50 (from base), got %d", cfg.Defaults.MaxWorktrees)
+	}
+}
+
+func TestValidateExtendsPath(t *testing.T) {
+	tests := []struct {
+		name        string
+		extendsPath string
+		wantErr     bool
+		errContains string
+	}{
+		{
+			name:        "empty path is valid",
+			extendsPath: "",
+			wantErr:     false,
+		},
+		{
+			name:        "simple relative path is valid",
+			extendsPath: "base.yaml",
+			wantErr:     false,
+		},
+		{
+			name:        "parent directory is valid",
+			extendsPath: "../base.yaml",
+			wantErr:     false,
+		},
+		{
+			name:        "two parent directories is valid",
+			extendsPath: "../../base.yaml",
+			wantErr:     false,
+		},
+		{
+			name:        "three parent directories is rejected",
+			extendsPath: "../../../etc/passwd",
+			wantErr:     true,
+			errContains: "traverses too many parent directories",
+		},
+		{
+			name:        "absolute path is rejected",
+			extendsPath: "/etc/passwd",
+			wantErr:     true,
+			errContains: "must be relative",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validateExtendsPath(tt.extendsPath)
+			if tt.wantErr {
+				if err == nil {
+					t.Errorf("expected error containing '%s', got nil", tt.errContains)
+				} else if !strings.Contains(err.Error(), tt.errContains) {
+					t.Errorf("expected error to contain '%s', got '%s'", tt.errContains, err.Error())
+				}
+			} else if err != nil {
+				t.Errorf("unexpected error: %v", err)
+			}
+		})
+	}
+}
+
+func TestConfigExtends_PathTraversal(t *testing.T) {
+	// Create a temporary directory
+	tmpDir, err := os.MkdirTemp("", "worktree-test")
+	if err != nil {
+		t.Fatalf("failed to create temp dir: %v", err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	// Write config with malicious extends path
+	maliciousContent := `
+extends: ../../../etc/passwd
+project_name: malicious
+services:
+  - name: postgres
+    base_port: 5432
+    env_var: POSTGRES_PORT
+env_files:
+  write_to: .env.local
+`
+	configPath := filepath.Join(tmpDir, ConfigFileName)
+	if err := os.WriteFile(configPath, []byte(maliciousContent), 0644); err != nil {
+		t.Fatalf("failed to write config: %v", err)
+	}
+
+	// Load should fail due to path traversal
+	_, err = Load(configPath)
+	if err == nil {
+		t.Error("expected error for path traversal in extends, got nil")
 	}
 }
 
