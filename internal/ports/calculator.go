@@ -8,12 +8,21 @@ import (
 
 // ServiceCalculator implements the Calculator interface for port calculations
 type ServiceCalculator struct {
-	services []config.Service
+	services   []config.Service
+	serviceMap map[string]*config.Service // indexed lookup for O(1) access
 }
 
 // NewCalculator creates a new port calculator from config services
 func NewCalculator(services []config.Service) *ServiceCalculator {
-	return &ServiceCalculator{services: services}
+	// Build indexed map for O(1) lookups
+	serviceMap := make(map[string]*config.Service, len(services))
+	for i := range services {
+		serviceMap[services[i].Name] = &services[i]
+	}
+	return &ServiceCalculator{
+		services:   services,
+		serviceMap: serviceMap,
+	}
 }
 
 // Calculate computes port allocations for all services for a given worktree ID
@@ -45,30 +54,29 @@ func (c *ServiceCalculator) Calculate(worktreeID int) []PortAllocation {
 	return allocations
 }
 
-// CalculateForService computes ports for a specific service
+// CalculateForService computes ports for a specific service using O(1) lookup
 func (c *ServiceCalculator) CalculateForService(worktreeID int, serviceName string) (*PortAllocation, error) {
-	for _, svc := range c.services {
-		if svc.Name == serviceName {
-			portCount := svc.GetPortCount()
-			ports := make([]int, portCount)
+	svc, ok := c.serviceMap[serviceName]
+	if !ok {
+		return nil, fmt.Errorf("service %s not found", serviceName)
+	}
 
-			for i := 0; i < portCount; i++ {
-				if i == 0 {
-					ports[i] = svc.BasePort + worktreeID
-				} else {
-					ports[i] = svc.BasePort + worktreeID + (i * 1000)
-				}
-			}
+	portCount := svc.GetPortCount()
+	ports := make([]int, portCount)
 
-			return &PortAllocation{
-				ServiceName: svc.Name,
-				EnvVar:      svc.EnvVar,
-				Ports:       ports,
-			}, nil
+	for i := 0; i < portCount; i++ {
+		if i == 0 {
+			ports[i] = svc.BasePort + worktreeID
+		} else {
+			ports[i] = svc.BasePort + worktreeID + (i * 1000)
 		}
 	}
 
-	return nil, fmt.Errorf("service %s not found", serviceName)
+	return &PortAllocation{
+		ServiceName: svc.Name,
+		EnvVar:      svc.EnvVar,
+		Ports:       ports,
+	}, nil
 }
 
 // GetAllPorts returns a flat list of all ports for a worktree ID
