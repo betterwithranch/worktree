@@ -12,7 +12,10 @@ import (
 
 // FileReservationStore implements ReservationStore using a JSON file
 type FileReservationStore struct {
-	path string
+	path   string
+	cache  []Reservation // in-memory cache
+	loaded bool          // whether cache has been loaded
+	dirty  bool          // whether cache has unsaved changes
 }
 
 // reservationsFile is the structure of the reservations JSON file
@@ -48,11 +51,21 @@ func (s *FileReservationStore) Path() string {
 	return s.path
 }
 
-// Load reads reservations from storage
+// Load reads reservations from storage, using cache if available
 func (s *FileReservationStore) Load(ctx context.Context) ([]Reservation, error) {
+	// Return cached data if already loaded
+	if s.loaded {
+		// Return a copy to prevent external modification
+		result := make([]Reservation, len(s.cache))
+		copy(result, s.cache)
+		return result, nil
+	}
+
 	data, err := os.ReadFile(s.path)
 	if err != nil {
 		if os.IsNotExist(err) {
+			s.cache = []Reservation{}
+			s.loaded = true
 			return []Reservation{}, nil
 		}
 		return nil, fmt.Errorf("failed to read reservations file: %w", err)
@@ -63,10 +76,23 @@ func (s *FileReservationStore) Load(ctx context.Context) ([]Reservation, error) 
 		return nil, fmt.Errorf("failed to parse reservations file: %w", err)
 	}
 
-	return file.Reservations, nil
+	s.cache = file.Reservations
+	s.loaded = true
+
+	// Return a copy to prevent external modification
+	result := make([]Reservation, len(s.cache))
+	copy(result, s.cache)
+	return result, nil
 }
 
-// Save writes reservations to storage
+// Reload forces a reload from disk, discarding any cached data
+func (s *FileReservationStore) Reload(ctx context.Context) ([]Reservation, error) {
+	s.loaded = false
+	s.dirty = false
+	return s.Load(ctx)
+}
+
+// Save writes reservations to storage and updates the cache
 func (s *FileReservationStore) Save(ctx context.Context, reservations []Reservation) error {
 	// Ensure directory exists
 	dir := filepath.Dir(s.path)
@@ -87,7 +113,18 @@ func (s *FileReservationStore) Save(ctx context.Context, reservations []Reservat
 		return fmt.Errorf("failed to write reservations file: %w", err)
 	}
 
+	// Update cache after successful write
+	s.cache = make([]Reservation, len(reservations))
+	copy(s.cache, reservations)
+	s.loaded = true
+	s.dirty = false
+
 	return nil
+}
+
+// IsDirty returns whether there are unsaved changes in the cache
+func (s *FileReservationStore) IsDirty() bool {
+	return s.dirty
 }
 
 // Reserve creates a new reservation
