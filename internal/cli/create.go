@@ -25,6 +25,7 @@ var (
 	createDirectory string
 	createYes       bool
 	createDryRun    bool
+	createNoSetup   bool
 )
 
 var createCmd = &cobra.Command{
@@ -63,6 +64,7 @@ func init() {
 	createCmd.Flags().StringVarP(&createDirectory, "directory", "d", "", "Directory for the new worktree")
 	createCmd.Flags().BoolVarP(&createYes, "yes", "y", false, "Skip confirmation prompts")
 	createCmd.Flags().BoolVar(&createDryRun, "dry-run", false, "Show what would be done without making changes")
+	createCmd.Flags().BoolVar(&createNoSetup, "no-setup", false, "Skip setup commands (use with untrusted configs)")
 	rootCmd.AddCommand(createCmd)
 }
 
@@ -449,9 +451,9 @@ func executeCreate(ctx context.Context, writer *ui.Writer, cfg *config.Config, m
 	}
 	writer.Success("Generated %s", cfg.EnvFiles.WriteTo)
 
-	// Step 4: Run setup commands
+	// Step 4: Run setup commands (unless --no-setup is specified)
 	setupCommands := cfg.GetSetupCommands()
-	if len(setupCommands) > 0 {
+	if len(setupCommands) > 0 && !createNoSetup {
 		writer.Info("Running setup commands...")
 		progress := ui.NewStepProgress(setupCommands)
 
@@ -470,6 +472,8 @@ func executeCreate(ctx context.Context, writer *ui.Writer, cfg *config.Config, m
 
 			progress.CompleteStep()
 		}
+	} else if len(setupCommands) > 0 && createNoSetup {
+		writer.Info("Skipping setup commands (--no-setup specified)")
 	}
 
 	// Step 5: Run post_create hook
