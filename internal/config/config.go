@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -307,6 +308,14 @@ func (c *Config) Validate() error {
 		c.Defaults.MaxWorktrees = 100
 	}
 
+	// Validate hook paths to prevent path traversal attacks
+	if err := validateHookPath(c.Hooks.PostCreate); err != nil {
+		return fmt.Errorf("hooks.post_create: %w", err)
+	}
+	if err := validateHookPath(c.Hooks.PreDelete); err != nil {
+		return fmt.Errorf("hooks.pre_delete: %w", err)
+	}
+
 	return nil
 }
 
@@ -352,4 +361,20 @@ func (s *Service) GetPortCount() int {
 		return s.PortCount
 	}
 	return 1
+}
+
+// validateHookPath checks that a hook path is safe to execute.
+// Hook paths must be relative and cannot traverse outside the worktree.
+func validateHookPath(hookPath string) error {
+	if hookPath == "" {
+		return nil
+	}
+	cleaned := filepath.Clean(hookPath)
+	if filepath.IsAbs(cleaned) {
+		return fmt.Errorf("hook path must be relative: %s", hookPath)
+	}
+	if strings.HasPrefix(cleaned, "..") {
+		return fmt.Errorf("hook path cannot traverse outside worktree: %s", hookPath)
+	}
+	return nil
 }
