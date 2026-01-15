@@ -8,7 +8,7 @@ A CLI tool for managing git worktrees with isolated development environments. Ha
 - **Docker Integration**: Automatically manages containers, networks, and volumes per worktree
 - **Configuration-Driven**: Simple YAML configuration with templates for common stacks
 - **Cross-Platform**: Works on macOS, Linux, and Windows
-- **Zero Dependencies**: Single binary with no runtime dependencies
+- **Single Binary**: Self-contained executable with no runtime dependencies
 
 ## Installation
 
