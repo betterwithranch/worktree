@@ -691,3 +691,151 @@ setup_commands:
 		}
 	}
 }
+
+func TestValidateHookPath(t *testing.T) {
+	tests := []struct {
+		name     string
+		hookPath string
+		wantErr  bool
+		errMsg   string
+	}{
+		{
+			name:     "empty path is valid",
+			hookPath: "",
+			wantErr:  false,
+		},
+		{
+			name:     "simple relative path is valid",
+			hookPath: "scripts/setup.sh",
+			wantErr:  false,
+		},
+		{
+			name:     "nested relative path is valid",
+			hookPath: "hooks/post-create/run.sh",
+			wantErr:  false,
+		},
+		{
+			name:     "current directory path is valid",
+			hookPath: "./scripts/setup.sh",
+			wantErr:  false,
+		},
+		{
+			name:     "absolute path is rejected",
+			hookPath: "/etc/passwd",
+			wantErr:  true,
+			errMsg:   "hook path must be relative: /etc/passwd",
+		},
+		{
+			name:     "parent traversal is rejected",
+			hookPath: "../evil.sh",
+			wantErr:  true,
+			errMsg:   "hook path cannot traverse outside worktree: ../evil.sh",
+		},
+		{
+			name:     "deep parent traversal is rejected",
+			hookPath: "../../malicious.sh",
+			wantErr:  true,
+			errMsg:   "hook path cannot traverse outside worktree: ../../malicious.sh",
+		},
+		{
+			name:     "hidden parent traversal is rejected",
+			hookPath: "scripts/../../../evil.sh",
+			wantErr:  true,
+			errMsg:   "hook path cannot traverse outside worktree: scripts/../../../evil.sh",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validateHookPath(tt.hookPath)
+			if tt.wantErr {
+				if err == nil {
+					t.Errorf("expected error containing '%s', got nil", tt.errMsg)
+				} else if err.Error() != tt.errMsg {
+					t.Errorf("expected error '%s', got '%s'", tt.errMsg, err.Error())
+				}
+			} else if err != nil {
+				t.Errorf("unexpected error: %v", err)
+			}
+		})
+	}
+}
+
+func TestConfigValidation_HookPaths(t *testing.T) {
+	baseConfig := func() *Config {
+		return &Config{
+			ProjectName: "myapp",
+			Services: []Service{
+				{Name: "postgres", BasePort: 5432, EnvVar: "POSTGRES_PORT"},
+			},
+			EnvFiles: EnvFiles{WriteTo: ".env.local"},
+		}
+	}
+
+	tests := []struct {
+		name        string
+		postCreate  string
+		preDelete   string
+		wantErr     bool
+		errContains string
+	}{
+		{
+			name:       "valid hook paths",
+			postCreate: "scripts/setup.sh",
+			preDelete:  "scripts/cleanup.sh",
+			wantErr:    false,
+		},
+		{
+			name:        "post_create with path traversal",
+			postCreate:  "../evil.sh",
+			wantErr:     true,
+			errContains: "hooks.post_create",
+		},
+		{
+			name:        "pre_delete with path traversal",
+			preDelete:   "../../malicious.sh",
+			wantErr:     true,
+			errContains: "hooks.pre_delete",
+		},
+		{
+			name:        "post_create with absolute path",
+			postCreate:  "/bin/bash",
+			wantErr:     true,
+			errContains: "hooks.post_create",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := baseConfig()
+			cfg.Hooks.PostCreate = tt.postCreate
+			cfg.Hooks.PreDelete = tt.preDelete
+
+			err := cfg.Validate()
+			if tt.wantErr {
+				if err == nil {
+					t.Errorf("expected error containing '%s', got nil", tt.errContains)
+				} else if !contains(err.Error(), tt.errContains) {
+					t.Errorf("expected error to contain '%s', got '%s'", tt.errContains, err.Error())
+				}
+			} else if err != nil {
+				t.Errorf("unexpected error: %v", err)
+			}
+		})
+	}
+}
+
+// contains checks if s contains substr
+func contains(s, substr string) bool {
+	return len(s) >= len(substr) && (s == substr || len(substr) == 0 ||
+		(len(s) > 0 && len(substr) > 0 && stringContains(s, substr)))
+}
+
+func stringContains(s, substr string) bool {
+	for i := 0; i <= len(s)-len(substr); i++ {
+		if s[i:i+len(substr)] == substr {
+			return true
+		}
+	}
+	return false
+}
