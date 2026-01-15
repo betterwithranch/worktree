@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -399,7 +400,8 @@ func executeDelete(ctx context.Context, writer *ui.Writer, cfg *config.Config, m
 
 func buildContainerPattern(projectName string, worktreeID int) string {
 	// Build pattern like "projectname-1-" or "projectname-worktree-1"
-	return fmt.Sprintf("%s.*%d", projectName, worktreeID)
+	// Use QuoteMeta to escape regex metacharacters in project names
+	return fmt.Sprintf("%s.*%d", regexp.QuoteMeta(projectName), worktreeID)
 }
 
 func cleanupDockerResources(ctx context.Context, client *docker.DockerClient, pattern string, writer *ui.Writer) error {
