@@ -482,6 +482,32 @@ If you're migrating from custom worktree scripts:
 3. Existing worktrees will be detected via `git worktree list`
 4. Run `worktree list` to verify
 
+## Security Considerations
+
+### Setup Commands
+
+The `setup_commands` and `setup_command` fields in `.worktree.yaml` are executed via shell. This is intentional behavior since setup commands often need shell features like pipes, redirects, and environment variable expansion.
+
+**Important:** Treat `.worktree.yaml` as executable code. Do not clone repositories with untrusted configs without reviewing them first.
+
+To skip setup commands when working with untrusted repositories:
+
+```bash
+worktree create --no-setup
+worktree setup --no-setup
+```
+
+### Hooks
+
+The `hooks.post_create` and `hooks.pre_delete` fields specify scripts that are executed during worktree lifecycle events. These paths are validated to:
+
+- Be relative paths (not absolute like `/etc/passwd`)
+- Not traverse outside the worktree (no `../` prefixes)
+
+### Config Inheritance
+
+The `extends` field allows a config to inherit from a base config. This path is validated to prevent reading arbitrary files outside the project.
+
 ## Development
 
 ### Building

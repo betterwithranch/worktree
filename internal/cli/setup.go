@@ -20,8 +20,9 @@ import (
 )
 
 var (
-	setupID     int
-	setupDryRun bool
+	setupID      int
+	setupDryRun  bool
+	setupNoSetup bool
 )
 
 var setupCmd = &cobra.Command{
@@ -38,13 +39,16 @@ It will:
   4. Run the configured setup commands
   5. Execute the post_create hook if configured
 
-Use --id to specify a specific worktree ID, or one will be suggested automatically.`,
+Use --id to specify a specific worktree ID, or one will be suggested automatically.
+
+Use --no-setup to skip setup commands when working with untrusted configs.`,
 	RunE: runSetup,
 }
 
 func init() {
 	setupCmd.Flags().IntVar(&setupID, "id", 0, "Worktree ID for port allocation (1-100)")
 	setupCmd.Flags().BoolVar(&setupDryRun, "dry-run", false, "Show what would be done without making changes")
+	setupCmd.Flags().BoolVar(&setupNoSetup, "no-setup", false, "Skip setup commands (use with untrusted configs)")
 	rootCmd.AddCommand(setupCmd)
 }
 
@@ -315,9 +319,9 @@ func executeSetup(ctx context.Context, writer *ui.Writer, cfg *config.Config, ma
 	}
 	writer.Success("Generated %s", cfg.EnvFiles.WriteTo)
 
-	// Step 3: Run setup commands
+	// Step 3: Run setup commands (unless --no-setup is specified)
 	setupCommands := cfg.GetSetupCommands()
-	if len(setupCommands) > 0 {
+	if len(setupCommands) > 0 && !setupNoSetup {
 		writer.Info("Running setup commands...")
 		progress := ui.NewStepProgress(setupCommands)
 
@@ -335,6 +339,8 @@ func executeSetup(ctx context.Context, writer *ui.Writer, cfg *config.Config, ma
 
 			progress.CompleteStep()
 		}
+	} else if len(setupCommands) > 0 && setupNoSetup {
+		writer.Info("Skipping setup commands (--no-setup specified)")
 	}
 
 	// Step 4: Run post_create hook
