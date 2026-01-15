@@ -102,6 +102,44 @@ func (c *DockerClient) RemoveContainer(ctx context.Context, containerID string, 
 	return nil
 }
 
+// RemoveContainersBatch removes multiple containers in a single command
+func (c *DockerClient) RemoveContainersBatch(ctx context.Context, containerIDs []string, force bool) error {
+	if len(containerIDs) == 0 {
+		return nil
+	}
+
+	args := []string{"rm"}
+	if force {
+		args = append(args, "-f")
+	}
+	args = append(args, containerIDs...)
+
+	_, err := c.runCommand(ctx, args...)
+	if err != nil {
+		return werrors.NewDockerError("remove containers batch", err)
+	}
+	return nil
+}
+
+// StopContainersBatch stops multiple containers in a single command
+func (c *DockerClient) StopContainersBatch(ctx context.Context, containerIDs []string, timeout int) error {
+	if len(containerIDs) == 0 {
+		return nil
+	}
+
+	args := []string{"stop"}
+	if timeout > 0 {
+		args = append(args, "-t", fmt.Sprintf("%d", timeout))
+	}
+	args = append(args, containerIDs...)
+
+	_, err := c.runCommand(ctx, args...)
+	if err != nil {
+		return werrors.NewDockerError("stop containers batch", err)
+	}
+	return nil
+}
+
 // StopAndRemoveContainer stops and removes a container
 func (c *DockerClient) StopAndRemoveContainer(ctx context.Context, containerID string) error {
 	// First try to stop
@@ -154,6 +192,22 @@ func (c *DockerClient) RemoveNetwork(ctx context.Context, networkID string) erro
 	return nil
 }
 
+// RemoveNetworksBatch removes multiple networks in a single command
+func (c *DockerClient) RemoveNetworksBatch(ctx context.Context, networkIDs []string) error {
+	if len(networkIDs) == 0 {
+		return nil
+	}
+
+	args := []string{"network", "rm"}
+	args = append(args, networkIDs...)
+
+	_, err := c.runCommand(ctx, args...)
+	if err != nil {
+		return werrors.NewDockerError("remove networks batch", err)
+	}
+	return nil
+}
+
 // ListVolumes returns volumes matching the filter
 func (c *DockerClient) ListVolumes(ctx context.Context, filter VolumeFilter) ([]Volume, error) {
 	args := []string{"volume", "ls", "--format", "{{json .}}"}
@@ -198,6 +252,25 @@ func (c *DockerClient) RemoveVolume(ctx context.Context, volumeName string, forc
 	_, err := c.runCommand(ctx, args...)
 	if err != nil {
 		return werrors.NewDockerError("remove volume", err)
+	}
+	return nil
+}
+
+// RemoveVolumesBatch removes multiple volumes in a single command
+func (c *DockerClient) RemoveVolumesBatch(ctx context.Context, volumeNames []string, force bool) error {
+	if len(volumeNames) == 0 {
+		return nil
+	}
+
+	args := []string{"volume", "rm"}
+	if force {
+		args = append(args, "-f")
+	}
+	args = append(args, volumeNames...)
+
+	_, err := c.runCommand(ctx, args...)
+	if err != nil {
+		return werrors.NewDockerError("remove volumes batch", err)
 	}
 	return nil
 }
